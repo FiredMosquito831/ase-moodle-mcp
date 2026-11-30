@@ -202,13 +202,14 @@ TARGET: `claude`, `codex`, `opencode`, `opencode2`, `antigravity` sau `all` (imp
 | `--preset PRESET` | `full` | `full`, `core`, `study`, `skills-only`, `humanizer-only` (aliasuri: `all`, `skills`, `humanizer`, `none`) |
 | `--skills LIST` | — | skill-uri specifice, separate prin virgulă, repetabil |
 | `--no-mcp` | — | doar skill-urile, fără serverul MCP |
+| `--items LIST` | — | **selectare unu câte unu**: `mcp`, nume de skill, ...; înlocuiește presetul |
 | `--mode auto\|plugin\|mcp` | `auto` | `auto`: plugin unde există, MCP pe opencode; `mcp`: doar serverul |
 
 Comanda e idempotentă; schimbarea de scop curăță celălalt scop pentru același harness.
 
 ```powershell
 ase-moodle install                                        # toate, global, preset full
-ase-moodle install claude --scope local                   # recomandat: doar proiectul
+ase-moodle install claude --scope local --items mcp,materials-sync,humanizer  # unu câte unu
 ase-moodle install codex --skills materials-sync,study-pack --no-mcp
 ase-moodle install opencode2 --scope local --preset study
 ```

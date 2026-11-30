@@ -102,6 +102,8 @@ Lista completă: [docs/USAGE.md](docs/USAGE.md).
 
 Pe lângă serverul MCP, pachetul include șapte skill-uri: `ase-moodle` (bază), `materials-sync` (sincronizare add-only cu hash și structură de foldere), `study-pack` (sinteză, cheatsheet, quiz, flashcards), `homework-submit` (verificare și trimitere cu aprobare), `study-method` (spec-first, verificare, handoff), `student-profile` (preferințe locale fără secrete) și `humanizer` (MIT, vendored din [blader/humanizer](https://github.com/blader/humanizer), cu LICENSE și atribuire).
 
+**Alege item cu item**: `--items mcp,ase-moodle,materials-sync,humanizer`. Preseturile de mai jos sunt doar scurtături.
+
 Preseturi de instalare: `full` (implicit, toate), `core`, `study`, `skills-only`, `humanizer-only`. Combinații arbitrare cu `--skills lista --no-mcp`. Scope implicit `global`; `--scope local` (sau `project`) e recomandat. Vezi [PLATFORMS.md](docs/PLATFORMS.md).
 
 ## Stare verificată

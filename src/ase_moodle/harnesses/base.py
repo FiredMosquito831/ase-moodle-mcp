@@ -69,6 +69,7 @@ class Ctx:
     preset: str = "full"
     skills: Any = None
     no_mcp: bool = False
+    items: object = None  # explicit one-by-one selection
 
 
 @dataclass

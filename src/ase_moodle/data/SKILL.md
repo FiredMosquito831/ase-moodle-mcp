@@ -28,7 +28,7 @@ This package ships seven skills. `ase-moodle` (this file) covers setup, safety a
 Only on the student's explicit request. Use the CLI (or `npx -y ase-moodle-mcp ...`):
 
 - `ase-moodle install <claude|codex|opencode|opencode2|antigravity|all> --scope global|local|project --project-dir DIR`
-- Presets: `--preset full|core|study|skills-only|humanizer-only`; arbitrary: `--skills materials-sync,study-pack --no-mcp`.
+- **Primary:** `--items mcp,ase_moodle,materials-sync,humanizer` chooses each element individually. Presets (`--preset ...`) and `--skills` are compatibility shortcuts.
 - `--mode auto|plugin|mcp`: `auto` uses a plugin where available (Claude, Codex, agy), MCP only on opencode/opencode2; `mcp` adds only the server.
 - `project` is a compatibility alias for `local`; default scope is `global`. Antigravity is global only.
 - `ase-moodle uninstall <target> --scope all|global|local|project` removes the plugin **and** any directly added MCP server, plus the selected skills.

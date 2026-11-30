@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "ASE Moodle MCP server and study skills for Claude Code and other agents",
-    "version": "0.3.0"
+    "version": "0.3.1"
   },
   "plugins": [
     {

@@ -233,6 +233,7 @@ def _install_env(args: argparse.Namespace) -> install.Env:
         preset=getattr(args, "preset", "full") or "full",
         skills=getattr(args, "skills", None),
         no_mcp=bool(getattr(args, "no_mcp", False)),
+        items=getattr(args, "items", None),
     )
 
 
@@ -498,6 +499,9 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--skills", action="append", metavar="LIST",
                        help="skill-uri sau liste separate prin virgulă; repetabil. Ex: --skills materials-sync,study-pack")
         p.add_argument("--no-mcp", action="store_true", help="doar skill-urile, fără serverul MCP")
+        p.add_argument("--items", "--item", dest="items", action="append", metavar="LIST",
+                       help="selectare unu câte unu: mcp, <skill>, ... (ex: --items mcp,materials-sync,humanizer). "
+                            "Înlocuiește presetul.")
 
     def add_mode(p: argparse.ArgumentParser) -> None:
         p.add_argument(

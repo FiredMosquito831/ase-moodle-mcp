@@ -1,6 +1,6 @@
 {
   "name": "ase-moodle-mcp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "MCP server and CLI for Moodle BL@ASE (online.ase.ro): courses, materials, assignments, forums, grades, quizzes, notifications and deadlines for Claude Code, Codex, opencode and Antigravity.",
   "keywords": [
     "moodle",

@@ -53,6 +53,8 @@ Targete: `claude`, `codex`, `opencode`, `opencode2`, `antigravity`, `all`.
 
 ### Skill-uri, preseturi și scope
 
+**Selectare unu câte unu:** `--items mcp,ase-moodle,materials-sync,humanizer`. `--items` înlocuiește presetul;fiecare nume e un element distinct (serverul MCP sau un skill).
+
 Toate cele șapte skill-uri sunt incluse implicit (`--preset full`): `ase-moodle`, `materials-sync`, `study-pack`, `homework-submit`, `study-method`, `student-profile`, `humanizer`. Preseturi: `core`, `study`, `skills-only` (fără MCP), `humanizer-only`. Combinații arbitrare: `--skills materials-sync,study-pack --no-mcp`. Scope implicit: `global`; recomandat: `--scope local` (alias: `project`). Profilul studentului: `npx -y ase-moodle-mcp profile show`.
 
 ### Instalare directă prin npx (fără `npm install -g`)

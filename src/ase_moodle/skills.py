@@ -90,19 +90,56 @@ def resolve_skills(value: str | Iterable[str] | None) -> tuple[str, ...]:
     return tuple(n for n in ALL_SKILLS if n in names)
 
 
+ITEM_MCP = "mcp"
+
+
+def resolve_items(value: str | Iterable[str]) -> tuple[tuple[str, ...], bool]:
+    """Resolve one-by-one item names into (skills, include MCP).
+
+    Valid item names are `mcp` plus every skill name. `all` means all items.
+    """
+    parts = [value] if isinstance(value, str) else list(value)
+    names: list[str] = []
+    for part in parts:
+        for name in str(part).split(","):
+            name = name.strip()
+            if not name:
+                continue
+            if name == "all":
+                names.extend([ITEM_MCP, *ALL_SKILLS])
+            else:
+                names.append(name)
+    unknown = [n for n in names if n != ITEM_MCP and n not in ALL_SKILLS]
+    if unknown:
+        raise SkillError(
+            f"Item necunoscut: {', '.join(unknown)}. Valide: {ITEM_MCP}, {', '.join(ALL_SKILLS)}, all"
+        )
+    chosen = tuple(n for n in ALL_SKILLS if n in names)
+    mcp = ITEM_MCP in names
+    if not chosen and not mcp:
+        raise SkillError("Selectează cel puțin un item: mcp sau un skill.")
+    return chosen, mcp
+
+
 def resolve_selection(
     preset: str = "full",
     skills: str | Iterable[str] | None = None,
     no_mcp: bool = False,
     mcp_mode: bool = False,
+    items: str | Iterable[str] | None = None,
 ) -> Selection:
     """Resolve CLI flags into one immutable selection.
 
-    Explicit `--skills` or `--no-mcp` makes the selection custom. `--mode mcp` alone
-    means core skill + MCP for backwards compatibility with the previous flag.
+    `--items` is the primary, item-by-item interface. Presets and `--skills`
+    remain as compatibility shortcuts. `--mode mcp` means MCP + core skill.
     """
+    if items is not None:
+        chosen, mcp = resolve_items(items)
+        digest = hashlib.sha256((",".join(chosen) + "|" + str(mcp).lower()).encode("utf-8")).hexdigest()[:8]
+        key = f"{CUSTOM_PLUGIN_PREFIX}-{digest}"
+        return Selection("custom", chosen, mcp, key, key + "-marketplace", key)
     if mcp_mode and (skills is not None or no_mcp):
-        raise SkillError("--mode mcp nu poate fi combinat cu --skills sau --no-mcp; folosește --preset core")
+        raise SkillError("--mode mcp nu poate fi combinat cu --skills sau --no-mcp; folosește --items")
     name = ALIASES.get(preset, preset)
     if name not in PRESETS:
         raise SkillError(f"Preset necunoscut: {preset}. Valide: {', '.join([*PRESETS, *ALIASES])}")

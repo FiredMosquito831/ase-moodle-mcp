@@ -429,6 +429,8 @@ class CliPerHarnessTests(unittest.TestCase):
         self.assertEqual((args.harness, args.scope, args.mode), ("opencode2", "project", "mcp"))
         args = parser.parse_args(["install", "claude", "--mode", "plugin"])
         self.assertEqual(args.mode, "plugin")
+        args = parser.parse_args(["install", "claude", "--items", "mcp,materials-sync"])
+        self.assertEqual(args.items, ["mcp,materials-sync"])
 
     def test_antigravity_project_scope_is_rejected_by_the_parser(self):
         with self.assertRaises(SystemExit):

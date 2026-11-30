@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from ase_moodle import skills
+skills_module = skills
 
 
 class ResolveTests(unittest.TestCase):
@@ -42,6 +43,28 @@ class ResolveTests(unittest.TestCase):
             skills.resolve_selection(mcp_mode=True, skills=["humanizer"])
         with self.assertRaises(skills.SkillError):
             skills.resolve_selection(mcp_mode=True, no_mcp=True)
+
+
+class ItemTests(unittest.TestCase):
+    def test_items_are_selected_one_by_one(self):
+        skills, mcp = skills_module.resolve_items("mcp,materials-sync,humanizer")
+        self.assertEqual(skills, ("materials-sync", "humanizer"))
+        self.assertTrue(mcp)
+        skills, mcp = skills_module.resolve_items(["study-pack"])
+        self.assertEqual(skills, ("study-pack",))
+        self.assertFalse(mcp)
+
+    def test_items_override_presets(self):
+        selection = skills_module.resolve_selection(preset="full", items="mcp,humanizer")
+        self.assertEqual(selection.preset, "custom")
+        self.assertEqual(selection.skills, ("humanizer",))
+        self.assertTrue(selection.mcp)
+
+    def test_unknown_and_empty_item_lists_fail(self):
+        with self.assertRaises(skills_module.SkillError):
+            skills_module.resolve_items("mcp,nu-exista")
+        with self.assertRaises(skills_module.SkillError):
+            skills_module.resolve_items("")
 
 
 class BundleTests(unittest.TestCase):

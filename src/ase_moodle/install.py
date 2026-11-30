@@ -76,6 +76,7 @@ def _prepare_selection(env: Env) -> Env:
         skills=getattr(env, "skills", None),
         no_mcp=bool(getattr(env, "no_mcp", False)),
         mcp_mode=getattr(env, "mode", "auto") == "mcp",
+        items=getattr(env, "items", None),
     )
     env.selection = selection
     env.plugin = selection.plugin
