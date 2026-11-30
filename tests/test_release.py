@@ -30,6 +30,7 @@ class VersionTests(unittest.TestCase):
             "plugin antigravity": json.loads((REPO / "plugins/ase-moodle/plugin.json").read_text(encoding="utf-8"))["version"],
             "marketplace": json.loads((REPO / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))["metadata"]["version"],
         }
+        manifests["pachet npm"] = json.loads((REPO / "npm/package.json").read_text(encoding="utf-8"))["version"]
         mismatched = {k: v for k, v in manifests.items() if v != pyproject}
         self.assertEqual(init, pyproject)
         self.assertEqual(mismatched, {}, f"versiunile nu coincid cu pyproject ({pyproject})")
@@ -54,28 +55,21 @@ def load_release_script():
 class ReleaseScriptTests(unittest.TestCase):
     """scripts/release.py pe o copie a fisierelor de versiune, intr-un folder temporar (fara git)."""
 
-    FILES = [
-        "pyproject.toml",
-        "src/ase_moodle/__init__.py",
-        "src/ase_moodle/data/SKILL.md",
-        "plugins/ase-moodle/.claude-plugin/plugin.json",
-        "plugins/ase-moodle/.codex-plugin/plugin.json",
-        "plugins/ase-moodle/plugin.json",
-        "plugins/ase-moodle/skills/ase-moodle/SKILL.md",
-        ".claude-plugin/marketplace.json",
-        "README.md",
-    ]
-
     def setUp(self):
         import shutil
 
         self.release = load_release_script()
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        for name in self.FILES:
+        files = {field.path for field in self.release.locations()}
+        files.update(source for source, _target in self.release.copies())
+        files.update(target for _source, target in self.release.copies())
+        files.update({"README.md", ".claude-plugin/marketplace.json"})
+        for name in sorted(files):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPO / name, target)
+        self.files = files
         (self.root / "docs").mkdir()
         self.version, self.date = self.release.sources(self.root)
 
@@ -134,7 +128,7 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("docs/X.md", changed)
         self.assertEqual((self.root / "docs" / "X.md").read_bytes(),
                          b"a\nuvx --from ase-moodle==7.8.9 --exclude-newer 2031-02-03T00:00:00Z ase-moodle-mcp\n")
-        for name in self.FILES:
+        for name in sorted(self.files):
             self.assertNotIn(b"\r\n", (self.root / name).read_bytes(), name)
         marketplace = json.loads((self.root / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
         self.assertEqual(marketplace["metadata"]["version"], "7.8.9")

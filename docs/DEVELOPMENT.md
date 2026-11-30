@@ -14,12 +14,17 @@ src/ase_moodle/
   actions.py     scrieri cu confirmare; garda pentru ciorne; notificări citite
   quiz.py        quizuri: start, întrebări, salvare, trimitere, revizuire
   install.py     instalare, update, dezinstalare, doctor, pe ambele scopuri
-  cli.py         CLI (argparse, JSON)
+  cli.py         CLI (argparse, JSON), inclusiv `profile` și selecția de skill-uri
   mcp_server.py  server MCP (FastMCP): unelte, prompturi, resurse
   text.py        HTML → text, nume de fișiere sigure, timestamp-uri
-  data/SKILL.md  skill-ul canonic (copiat în plugin cu `sync-plugin`)
+  data/SKILL.md  skill-ul canonic de bază
+  data/skills/   skill-uri specializate: materials-sync, study-pack, homework-submit,
+                 study-method, student-profile, humanizer (MIT, cu LICENSE/ATTRIBUTION)
+  data/commands/ comenzi canonice /ase-* (copiate în plugin cu `sync-plugin`)
+  skills.py      registrul skill-urilor, preseturi, bundle-uri locale
+  student_profile.py  profil local, fără secrete (global + override de proiect)
 
-plugins/ase-moodle/       plugin: manifeste, .mcp.json, skills/, commands/
+plugins/ase-moodle*/      cinci variante de plugin (full, core, study, skills, humanizer)
 .claude-plugin/           marketplace Claude Code
 .agents/plugins/          marketplace Codex
 tests/                    teste offline, server Moodle fals (fake_moodle.py), smoke_mcp.py (handshake MCP)
@@ -53,6 +58,7 @@ Harness-urile sunt adaptoare izolate (vezi [HARNESSES.md](HARNESSES.md)). Pentru
 1. **Modul nou** în `src/ase_moodle/harnesses/<nume>.py`, cu o clasă care moștenește `Harness`:
    - `name` și `cli` (executabilul verificat cu `which`, sau `None` dacă harness-ul e configurat prin fișiere);
    - `capabilities = Capabilities(scopes=..., needs_restart=..., notes=...)`: strict ce suportă;
+   - `modes` (implicit `auto/plugin/mcp`; pune `("auto", "mcp")` dacă nu are plugin) și `check_mode(ctx)` în `install`/`update`/`uninstall`;
    - `install(ctx, scope)`, `uninstall(ctx, scope)`, `doctor(ctx)`, și `update` dacă diferă de install.
 2. **Evidență:** la fiecare scriere, `self.record(ctx, scope, {...})`. La dezinstalare, șterge doar ce ai înregistrat și intrările tale cu numele `ase-moodle`.
 3. **Scopuri:** `self.check_scope(scope)` la început. Pentru `uninstall`, `self.expand(scope)` (`all` = scopurile suportate).
@@ -103,12 +109,12 @@ ase-moodle sync-plugin
 
 ## Lansare (release)
 
-Pachetul Python se publică pe PyPI de workflow-ul `.github/workflows/pypi.yml`, la un tag `vX.Y.Z`, prin trusted publishing (fără token stocat).
+Pachetul Python se publică pe PyPI de workflow-ul `.github/workflows/pypi.yml`, la un tag `vX.Y.Z`, prin trusted publishing (fără token stocat). La **același tag**, `.github/workflows/npm.yml` publică pachetul din `npm/` pe npmjs.com, tot prin trusted publishing (sau cu secretul `NPM_TOKEN` la prima publicare). `scripts/release.py` scrie versiunea în toate manifestele, inclusiv `npm/package.json`.
 
 **Ordinea contează: tagul și publicarea întâi, push pe `main` abia după ce jobul `pypi-verify` e verde.** Marketplace-ul pluginului citește `main`. Un plugin care cere o versiune care nu e încă pe PyPI nu pornește la nimeni, iar Claude Code sare peste un server eșuat 15 minute.
 
 1. Modifică codul și testele. Rulează `python -m unittest discover -s tests` și `python -m pyflakes src tests scripts`.
-2. `python scripts/release.py X.Y.Z` (versiunea, data, manifestele, copia skill-ului, pinurile). Dacă ai modificat `npm/`, crește și `npm/package.json`.
+2. `python scripts/release.py X.Y.Z` (versiunea, data, manifestele — inclusiv `npm/package.json` — copia skill-ului, pinurile).
 3. `python scripts/release.py --check` trebuie să spună `ok`.
 4. Verifică `docs/`.
 5. Scanează secretele (vezi mai jos).
@@ -121,7 +127,7 @@ Pachetul Python se publică pe PyPI de workflow-ul `.github/workflows/pypi.yml`,
    - `testpypi-verify`: fișierele de pe TestPyPI au același SHA-256 ca build-ul (fără să instaleze nimic de acolo);
    - `pypi`: așteaptă aprobarea ta (environment `pypi`), apoi upload pe PyPI;
    - `pypi-verify` (Ubuntu, Windows): SHA-256 egal, apoi `uvx --isolated --from ase-moodle==X.Y.Z ase-moodle-mcp` cu un cache uv gol dă 28 de unelte.
-9. Doar după ce `pypi-verify` e verde: push pe `main` (fast-forward până la commitul cu tag). Verifică CI: `gh run list --repo FiredMosquito831/ase-moodle-mcp --limit 2`. Dacă ai modificat `npm/`, verifică și publicarea: `npm view ase-moodle-mcp version`.
+9. Doar după ce `pypi-verify` e verde: push pe `main` (fast-forward până la commitul cu tag). Verifică CI: `gh run list --repo FiredMosquito831/ase-moodle-mcp --limit 2`. Workflow-ul `npm` a publicat aceeași versiune; verifică: `npm view ase-moodle-mcp version`.
 10. Pe calculatorul tău: `ase-moodle update`, apoi repornește Claude Code.
 
 Probă fără publicare: GitHub → Actions → `pypi` → Run workflow (`workflow_dispatch`). Rulează doar `build` și `smoke`.
@@ -145,9 +151,28 @@ Fă pașii aproape de primul tag: un „pending publisher” nu rezervă numele.
 2. test.pypi.org (cont cu 2FA) → Your account → Publishing → „Add a new pending publisher” → GitHub: PyPI project name `ase-moodle`, Owner `FiredMosquito831`, Repository name `ase-moodle-mcp`, Workflow name `pypi.yml`, Environment name `testpypi`.
 3. pypi.org: la fel, cu Environment name `pypi`.
 4. GitHub → repo Settings → Environments: creează `testpypi`, apoi `pypi` cu „Required reviewers: FiredMosquito831” și o regulă de deployment pentru taguri `v*`.
-5. Primul release: tagul `v0.2.4` pe commitul care conține `pypi.yml`, apoi aprobarea jobului `pypi` după ce `testpypi-verify` e verde.
+5. Primul release: tagul `v0.2.5` pe commitul care conține `pypi.yml`, apoi aprobarea jobului `pypi` după ce `testpypi-verify` e verde.
 
 Dacă PyPI refuză numele, rezerva este un wheel atașat unui GitHub Release.
+
+### Publicarea pe npm (o singură dată, de mâna maintainerului)
+
+Pachetul npm este un launcher: la instalare, `postinstall.js` pune pachetul Python `ase-moodle` prin pipx, din repo-ul GitHub. Publicarea npm nu depinde de PyPI.
+
+1. Verifică numele: `npm view ase-moodle-mcp version` trebuie să răspundă 404.
+2. Prima publicare: npmjs.com → Access Tokens → *Granular access token* cu drept de publish pe `ase-moodle-mcp` (sau *Automation*), apoi în GitHub → repo → Settings → Secrets and variables → Actions → secretul `NPM_TOKEN`.
+3. Tagul `vX.Y.Z` (același ca la PyPI) pornește `.github/workflows/npm.yml`: verifică tagul = versiunea din `npm/package.json`, rulează `npm pack --dry-run` și publică.
+4. După prima publicare: npmjs.com → pachetul `ase-moodle-mcp` → Settings → Trusted publisher → GitHub Actions: owner `FiredMosquito831`, repo `ase-moodle-mcp`, workflow `npm.yml`, environment gol. Apoi șterge secretul `NPM_TOKEN`; workflow-ul trece automat pe OIDC.
+
+Probă locală, înainte de tag:
+
+```bash
+cd npm
+npm run check
+npm pack --dry-run
+```
+
+Dacă vrei să publici manual prima versiune, din `npm/`: `npm publish --access public` (după `npm login`). Restul versiunilor merg prin tag.
 
 ### Scanarea secretelor înainte de commit
 

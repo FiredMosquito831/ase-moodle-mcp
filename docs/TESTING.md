@@ -39,6 +39,8 @@ Numărul de teste crește cu versiunile. Rezultatul așteptat: `OK`, fără `FAI
 | `smoke_mcp.py` | nu e test unittest (nu e colectat de `discover`): handshake MCP prin stdio cu orice comandă de server, 28 de unelte. Folosit de `pypi.yml` și local: `python tests/smoke_mcp.py -- <comanda>` |
 | `test_moodle_functions.py` | lista funcțiilor Moodle din `functions.py` acoperă exact apelurile din cod |
 | `test_platform_docs.py` | permisiuni POSIX, folderul implicit, clipboard Linux, documentația |
+| `test_skills.py` | preseturi, aliasuri, skill-uri arbitrare, bundle-uri locale, resursele Humanizer (MIT + atribuire) |
+| `test_student_profile.py` | profil global + override local, scriere atomică cu `.bak`, respingerea secretelor, lipsa profilului din pachet |
 
 ## Serverul fals
 
@@ -59,7 +61,7 @@ Apoi, în alt terminal:
 ```powershell
 $env:ASE_MOODLE_ENV_FILE = ".env.test"
 ase-moodle whoami
-ase-moodle courses --year 3 --sem 1
+ase-moodle courses --year 1 --sem 1
 ```
 
 `.env.test` (în repo) conține adresa `http://127.0.0.1:8765` și tokenul de test. Nu are valori reale.

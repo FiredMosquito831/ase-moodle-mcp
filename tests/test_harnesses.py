@@ -105,7 +105,7 @@ class ClaudeTests(IsolatedTest):
         env = make_env(self.home, run=run)
         REGISTRY["claude"].install(env, "project")
         add = run.commands[0]
-        self.assertEqual(add[add.index("--scope") + 1], "project")
+        self.assertEqual(add[add.index("--scope") + 1], "local")
         self.assertEqual(Path(run.cwds[0]), env.project_dir)
         self.assertTrue(any("plugin uninstall ase-moodle@ase-moodle-marketplace --scope user" in " ".join(c)
                             for c in run.commands), "scopul user trebuie curatat")
@@ -114,7 +114,7 @@ class ClaudeTests(IsolatedTest):
         env = make_env(self.home, run=Recorder())
         REGISTRY["claude"].install(env, "project")
         state = json.loads((self.home / ".ase-moodle" / "state" / "claude.json").read_text(encoding="utf-8"))
-        key = f"project:{env.project_dir.resolve()}"
+        key = f"local:{env.project_dir.resolve()}"
         self.assertIn(key, state)
         kinds = {item["kind"] for item in state[key]["items"]}
         self.assertEqual(kinds, {"marketplace", "plugin"})
@@ -127,21 +127,21 @@ class ClaudeTests(IsolatedTest):
         run.commands.clear(); run.cwds.clear()
         REGISTRY["claude"].uninstall(env, "all")
         scopes = [c[c.index("--scope") + 1] for c in run.commands if "uninstall" in c]
-        self.assertEqual(sorted(scopes), ["project", "user"])
+        self.assertEqual(sorted(scopes), ["local", "user"])
         state = json.loads((self.home / ".ase-moodle" / "state" / "claude.json").read_text(encoding="utf-8"))
-        self.assertNotIn(f"project:{env.project_dir.resolve()}", state)
+        self.assertNotIn(f"local:{env.project_dir.resolve()}", state)
 
     def test_update_project_uses_project_scope(self):
         run = Recorder()
         env = make_env(self.home, run=run)
         REGISTRY["claude"].update(env, "project")
         upd = next(c for c in run.commands if "update" in c and "ase-moodle@ase-moodle-marketplace" in c)
-        self.assertEqual(upd[upd.index("--scope") + 1], "project")
+        self.assertEqual(upd[upd.index("--scope") + 1], "local")
 
     def test_doctor_checks_each_scope_from_its_own_folder(self):
         def answer(cmd, cwd):
             if cmd[:3] == ["claude", "plugin", "list"] and cwd is not None:
-                return 0, "  ❯ ase-moodle@ase-moodle-marketplace\n    Scope: project\n"
+                return 0, "  ❯ ase-moodle@ase-moodle-marketplace\n    Scope: local\n"
             if cmd[:3] == ["claude", "plugin", "list"]:
                 return 0, ""
             return 0, ""
@@ -229,8 +229,8 @@ class OpencodeTests(IsolatedTest):
         cfg = json.loads((self.home / ".config" / "opencode" / "opencode.json").read_text(encoding="utf-8"))
         self.assertEqual(cfg["mcp"]["ase-moodle"]["command"],
                          ["C:/Python313/python.exe", "-m", "ase_moodle.mcp_server"])
-        self.assertEqual(cfg["instructions"].count((self.home / ".config/opencode/ase-moodle/SKILL.md").as_posix()), 1)
-        self.assertTrue((self.home / ".config" / "opencode" / "ase-moodle" / "SKILL.md").exists())
+        self.assertEqual(cfg["skills"].count(str(self.home / ".config/opencode/skills")), 1)
+        self.assertTrue((self.home / ".config" / "opencode" / "skills" / "ase-moodle" / "SKILL.md").exists())
 
     def test_project_install_keeps_other_mcp_servers_and_no_instructions(self):
         env = make_env(self.home, run=Recorder())
@@ -269,6 +269,96 @@ class OpencodeTests(IsolatedTest):
         after = json.loads(cfg.read_text(encoding="utf-8"))
         self.assertNotIn("ase-moodle", after["mcp"])
         self.assertIn("exa", after["mcp"])
+
+
+class Opencode2Tests(IsolatedTest):
+    def test_global_writes_mcp_servers_and_keeps_opencode_v1_key(self):
+        env = make_env(self.home, run=Recorder())
+        cfg = self.home / ".config" / "opencode" / "opencode.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text(json.dumps({"mcp": {"context7": {"type": "remote", "url": "https://example.invalid"}}}),
+                       encoding="utf-8")
+        REGISTRY["opencode2"].install(env, "global")
+        data = json.loads(cfg.read_text(encoding="utf-8"))
+        self.assertEqual(data["mcp"]["servers"]["ase-moodle"]["command"],
+                         ["C:/Python313/python.exe", "-m", "ase_moodle.mcp_server"])
+        self.assertIn("context7", data["mcp"])
+
+    def test_project_install_and_uninstall_leave_opencode_v1_entry(self):
+        env = make_env(self.home, run=Recorder())
+        cfg = env.project_dir / "opencode.json"
+        cfg.write_text(json.dumps({"mcp": {
+            "ase-moodle": {"type": "local", "command": ["python", "-m", "ase_moodle.mcp_server"]},
+            "exa": {"type": "remote", "url": "https://example.invalid"},
+        }}), encoding="utf-8")
+        REGISTRY["opencode2"].install(env, "project")
+        data = json.loads(cfg.read_text(encoding="utf-8"))
+        self.assertIn("ase-moodle", data["mcp"])  # varianta 1 ramane
+        self.assertEqual(data["mcp"]["servers"]["ase-moodle"]["type"], "local")
+
+        REGISTRY["opencode2"].uninstall(env, "project")
+        after = json.loads(cfg.read_text(encoding="utf-8"))
+        self.assertNotIn("servers", after["mcp"])
+        self.assertIn("ase-moodle", after["mcp"])
+        self.assertIn("exa", after["mcp"])
+
+    def test_auto_mode_for_opencode2_is_mcp(self):
+        env = make_env(self.home, run=Recorder())
+        self.assertTrue(REGISTRY["opencode2"].use_mcp(env))
+        self.assertEqual(env.mode, "auto")
+        with self.assertRaises(ValueError):
+            REGISTRY["opencode2"].check_mode(type("Ctx", (), {"mode": "plugin"})())
+
+    def test_invalid_json_is_never_overwritten(self):
+        env = make_env(self.home, run=Recorder())
+        cfg = env.project_dir / "opencode.json"
+        cfg.write_text("{ nu e json", encoding="utf-8")
+        steps = REGISTRY["opencode2"].install(env, "project")
+        self.assertEqual(steps[0].status, "error")
+        self.assertEqual(cfg.read_text(encoding="utf-8"), "{ nu e json")
+
+
+class ModeTests(IsolatedTest):
+    def test_claude_mcp_only_uses_mcp_add_and_removes_plugin(self):
+        run = Recorder()
+        env = make_env(self.home, run=run)
+        env.mode = "mcp"
+        REGISTRY["claude"].install(env, "project")
+        self.assertTrue(any(c[:3] == ["claude", "mcp", "add"] and "--scope" in c and "local" in c
+                            for c in run.commands))
+        self.assertTrue(any(c[:3] == ["claude", "plugin", "uninstall"] for c in run.commands))
+
+    def test_codex_mcp_only_uses_mcp_add_and_no_plugin(self):
+        run = Recorder()
+        env = make_env(self.home, run=run)
+        env.mode = "mcp"
+        REGISTRY["codex"].install(env, "global")
+        self.assertTrue(any(c[:3] == ["codex", "mcp", "add"] for c in run.commands))
+        self.assertFalse(any(c[:3] == ["codex", "plugin", "add"] for c in run.commands))
+
+    def test_antigravity_mcp_only_skips_plugin_install(self):
+        run = Recorder()
+        env = make_env(self.home, run=run, source=str(Path(self.tmp.name)))
+        env.mode = "mcp"
+        REGISTRY["antigravity"].install(env, "global")
+        self.assertTrue(any(c[:3] == ["agy", "mcp", "add"] for c in run.commands))
+        self.assertFalse(any(c[:3] == ["agy", "plugin", "install"] for c in run.commands))
+
+    def test_uninstall_removes_both_mechanisms(self):
+        run = Recorder()
+        env = make_env(self.home, run=run)
+        env.mode = "mcp"
+        REGISTRY["claude"].uninstall(env, "all")
+        self.assertTrue(any(c[:3] == ["claude", "mcp", "remove"] for c in run.commands))
+        self.assertTrue(any(c[:3] == ["claude", "plugin", "uninstall"] for c in run.commands))
+
+    def test_unknown_mode_is_rejected(self):
+        env = make_env(self.home)
+        env.mode = "planet"
+        with self.assertRaises(ValueError):
+            install.install(["claude"], env)
+        with self.assertRaises(ValueError):
+            install.uninstall(["claude"], env)
 
 
 class AntigravityTests(IsolatedTest):
@@ -323,7 +413,7 @@ class DispatcherIsolationTests(IsolatedTest):
     def test_doctor_covers_every_harness_and_package(self):
         steps = install.doctor(make_env(self.home, run=Recorder(output="")))
         targets = {s.target for s in steps}
-        self.assertTrue({"claude", "codex", "opencode", "antigravity", "package", "security"} <= targets)
+        self.assertTrue({"claude", "codex", "opencode", "opencode2", "antigravity", "package", "security"} <= targets)
 
 
 class CliPerHarnessTests(unittest.TestCase):
@@ -335,6 +425,10 @@ class CliPerHarnessTests(unittest.TestCase):
         self.assertEqual(args.scope, "all")
         args = parser.parse_args(["opencode", "doctor"])
         self.assertEqual(args.harness_action, "doctor")
+        args = parser.parse_args(["opencode2", "install", "--scope", "project", "--mode", "mcp"])
+        self.assertEqual((args.harness, args.scope, args.mode), ("opencode2", "project", "mcp"))
+        args = parser.parse_args(["install", "claude", "--mode", "plugin"])
+        self.assertEqual(args.mode, "plugin")
 
     def test_antigravity_project_scope_is_rejected_by_the_parser(self):
         with self.assertRaises(SystemExit):
@@ -386,11 +480,11 @@ class DoctorMoodleFunctionsTests(IsolatedTest):
     def test_site_with_every_required_function_is_ok(self):
         with FakeMoodle() as fake:
             fake.state.extra_functions = set(REQUIRED_FUNCTIONS) | set(OPTIONAL_FUNCTIONS)
-            fake.state.missing_functions = {"mod_forum_get_forum_discussions_paginated"}  # ca pe Moodle 4.5
+            fake.state.missing_functions = {"mod_page_get_pages_by_courses"}  # optionala lipsa nu face site-ul invalid
             entry = self._entry(self._doctor({"ASE_MOODLE_TOKEN": TOKEN, "ASE_MOODLE_URL": fake.url}))
         self.assertEqual(entry.status, "ok")
         self.assertEqual(entry.detail, "Moodle 4.1 (fake); obligatorii lipsa: niciuna; "
-                                       "optionale lipsa: mod_forum_get_forum_discussions_paginated")
+                                       "optionale lipsa: mod_page_get_pages_by_courses")
 
     def test_invalid_token_is_a_warning_and_never_shows_the_token(self):
         secret = "token-gresit-0123456789abcdef"

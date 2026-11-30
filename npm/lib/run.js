@@ -42,13 +42,34 @@ function findPython() {
   return fallback;
 }
 
-function launch(kind, args) {
-  const py = findPython();
+// Instaleaza pachetul Python o singura data, doar pentru comenzile de configurare.
+// npx ruleaza deja postinstall, dar o instalare veche/cached poate ramane fara modul.
+function ensurePackage(py) {
+  if (process.env.ASE_MOODLE_NO_AUTO_INSTALL === '1') {
+    fail(`Pachetul ase-moodle nu e instalat pentru ${py.cmd}.\nRuleaza:\n  ${INSTALL}`);
+  }
+  process.stderr.write(`[ase-moodle-mcp] instalez pachetul Python (${py.cmd})...\n`);
+  const pipx = spawnSync('pipx', ['install', '--force', SPEC], { stdio: 'inherit', windowsHide: true });
+  if (!pipx.error && pipx.status === 0) return;
+  const pip = spawnSync(py.cmd, [...py.pre, '-m', 'pip', 'install', '--user', '--quiet', SPEC], {
+    stdio: 'inherit', windowsHide: true,
+  });
+  if (pip.error || pip.status !== 0) {
+    fail(`Nu am putut instala pachetul Python. Ruleaza manual:\n  ${INSTALL}`);
+  }
+}
+
+function launch(kind, args, ensure = true) {
+  let py = findPython();
   if (!py) {
     fail('Nu gasesc Python 3.10 sau mai nou in PATH. Instaleaza-l de pe python.org.');
   }
-  if (!py.hasModule) {
-    fail(`Pachetul ase-moodle nu e instalat pentru ${py.cmd}.\nRuleaza:\n  ${INSTALL}`);
+  if (!py.hasModule && ensure) {
+    ensurePackage(py);
+    py = findPython();
+  }
+  if (!py || !py.hasModule) {
+    fail(`Pachetul ase-moodle nu e instalat pentru ${py ? py.cmd : 'Python'}.\nRuleaza:\n  ${INSTALL}`);
   }
   const child = spawn(py.cmd, [...py.pre, '-c', SCRIPTS[kind], ...args], {
     stdio: 'inherit',
@@ -61,4 +82,4 @@ function launch(kind, args) {
   child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
 }
 
-module.exports = { launch, findPython, INSTALL, SPEC };
+module.exports = { launch, findPython, ensurePackage, INSTALL, SPEC };

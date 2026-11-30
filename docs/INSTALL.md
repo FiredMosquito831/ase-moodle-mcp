@@ -66,14 +66,55 @@ Instalarea durează câteva minute, iar npm nu afișează mesajele scriptului p�
 npm install -g --foreground-scripts ase-moodle-mcp
 ```
 
+**Preseturi și skill-uri.** Implicit se instalează toate cele șapte skill-uri (`--preset full`): `ase-moodle`, `materials-sync`, `study-pack`, `homework-submit`, `study-method`, `student-profile`, `humanizer`. Alte preseturi: `core`, `study`, `skills-only` (fără MCP), `humanizer-only`. Pentru combinații arbitrare: `--skills materials-sync,study-pack --no-mcp`. Scope-ul implicit e `global`; `--scope local` (sau aliasul `project`) e recomandat, ca să nu atingi alte proiecte. Profilul local se gestionează cu `ase-moodle profile show|set|clear`.
+
 **Fără instalare globală.** După ce ai npm, poți rula orice comandă direct:
 
 ```bash
-npx ase-moodle-mcp auth-status
-npx ase-moodle-mcp courses --year 3 --sem 1
+npx -y ase-moodle-mcp auth-status
+npx -y ase-moodle-mcp courses --year 3 --sem 1 --tip CURS
 ```
 
-`npx ase-moodle-mcp` trimite argumentele către CLI, la fel ca `ase-moodle`. La prima rulare instalează și pachetul Python, cum face `npm install`. Pentru clienții MCP folosește instalarea globală, ca să existe o comandă fixă `ase-moodle-mcp` în PATH. Detalii despre cele două binare: [MCP.md](MCP.md).
+`npx ase-moodle-mcp` trimite argumentele către CLI, la fel ca `ase-moodle`. La prima rulare instalează și pachetul Python, cum face `npm install`. Pentru clienții MCP folosește instalarea globală, ca să existe o comandă fixă `ase-moodle-mcp` în PATH. Detalii despre binare: [MCP.md](MCP.md).
+
+### Adăugarea/înlăturarea serverului direct din npm
+
+Nu trebuie să instalezi pachetul global ca să configurezi un client. Comenzile de mai jos funcționează prin `npx`, cu același `--scope` și `--mode` ca în [PLATFORMS.md](PLATFORMS.md):
+
+```bash
+# Claude Code — plugin în proiect
+npx -y ase-moodle-mcp install claude --scope project
+
+# Claude Code — doar serverul MCP, global
+npx -y ase-moodle-mcp install claude --mode mcp --scope global
+
+# Codex — server MCP în .codex/config.toml din folder
+npx -y ase-moodle-mcp install codex --scope project
+
+# opencode 1 / opencode 2 (fișier opencode.json)
+npx -y ase-moodle-mcp install opencode --scope project
+npx -y ase-moodle-mcp install opencode2 --scope global
+
+# Antigravity (doar global)
+npx -y ase-moodle-mcp install antigravity --mode mcp
+
+# Toate, apoi verificare și înlăturare
+npx -y ase-moodle-mcp install all --scope local
+npx -y ase-moodle-mcp install claude --preset study --scope local
+npx -y ase-moodle-mcp install codex --skills materials-sync,study-pack --no-mcp
+npx -y ase-moodle-mcp doctor
+npx -y ase-moodle-mcp uninstall claude --scope project
+npx -y ase-moodle-mcp uninstall all --scope all
+```
+
+După `npm install -g ase-moodle-mcp` ai și binarele scurte: `ase-moodle-install`, `ase-moodle-uninstall`, `ase-moodle-update`, `ase-moodle-doctor`. Ele primesc aceiași argumente, fără cuvântul `install`/`uninstall`:
+
+```bash
+ase-moodle-install claude --scope project --mode plugin
+ase-moodle-uninstall claude --scope project
+```
+
+`uninstall` scoate atât pluginul, cât și serverul adăugat direct, indiferent de modul folosit la instalare. Nu atinge alte servere MCP. Setează `ASE_MOODLE_NO_AUTO_INSTALL=1` dacă vrei ca lipsa pachetului Python să fie eroare, nu instalare automată.
 
 ## Varianta 3: script automat
 
@@ -173,7 +214,7 @@ Pachetul are mai multe părți, instalate separat. Rulează întâi pașii care 
 
 ```bash
 ase-moodle uninstall                  # scoate pluginul din toate CLI-urile, ambele scopuri
-ase-moodle logout --forget-browser    # șterge tokenul și sesiunea Google din browser
+ase-moodle logout --forget-browser    # șterge tokenul și sesiunea ASE din browser
 npm uninstall -g ase-moodle-mcp       # doar dacă ai instalat cu npm: scoate launcherul
 pipx uninstall ase-moodle             # pachetul Python, dacă l-ai instalat cu pipx
 ```
@@ -186,7 +227,7 @@ Dacă ai instalat pachetul Python cu pip, în loc de `pipx uninstall` rulează `
 
 ```bash
 ase-moodle auth-status                # ești logat?
-ase-moodle courses --year 3 --sem 1   # citire reală
+ase-moodle courses --year 1 --sem 1   # citire reală
 ase-moodle doctor                     # starea platformelor
 ```
 

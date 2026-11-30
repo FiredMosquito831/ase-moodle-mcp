@@ -22,9 +22,9 @@ Listele vin ca `{"count": n, "items": [...]}`.
 
 | Unealtă | Tip | Parametri |
 |---|---|---|
-| `list_courses` | citire | `study_year`, `semester`, `academic_year`, `tip`, `search` |
+| `list_courses` | citire | `study_year`, `semester`, `tip`, `academic_year`, `search` |
 | `course_outline` | citire | `course_id` |
-| `download_materials` | local | `course_ids`, `study_year`, `semester`, `out_dir`, `deep` (implicit `true`) |
+| `download_materials` | local | `course_ids`, `study_year`, `semester`, `tip`, `out_dir`, `deep` (implicit `true`) |
 
 ### Teme
 
@@ -106,8 +106,11 @@ Serverul e același peste tot: comanda `ase-moodle-mcp`, care pornește prin std
 |---|---|---|---|
 | Claude Code | `ase-moodle install claude` (scope user, implicit) | `ase-moodle install claude --scope project` | global: `~/.claude/settings.json`; folder: `<folder>/.claude/settings.json` |
 | Codex | `ase-moodle install codex` | `ase-moodle install codex --scope project` | global: `~/.codex/config.toml`; folder: `<folder>/.codex/config.toml` |
-| opencode | `ase-moodle install opencode` | `ase-moodle install opencode --scope project` | global: `~/.config/opencode/opencode.json`; folder: `<folder>/opencode.json` |
+| opencode | `ase-moodle install opencode` | `ase-moodle install opencode --scope project` | global: `~/.config/opencode/opencode.json` (`mcp.ase-moodle`); folder: `<folder>/opencode.json` |
+| opencode2 | `ase-moodle install opencode2` | `ase-moodle install opencode2 --scope project` | același fișier, cheia `mcp.servers.ase-moodle` |
 | Antigravity | `ase-moodle install antigravity` | nu are | `agy mcp add` (global) |
+
+Același lucru prin npx: `npx -y ase-moodle-mcp install <client> --scope global|project --mode auto|plugin|mcp`. Binarele scurte după `npm install -g`: `ase-moodle-install`, `ase-moodle-uninstall`, `ase-moodle-update`, `ase-moodle-doctor`.
 
 Ce înseamnă scope-ul pentru fiecare:
 

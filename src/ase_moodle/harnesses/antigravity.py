@@ -11,14 +11,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .base import PLUGIN, Capabilities, Ctx, Harness, Step, cleanup_step, step_from_result
+from .base import PLUGIN, Capabilities, Ctx, Harness, Step, cleanup_step, server_command, step_from_result
 
 
 def plugin_dir_for(ctx: Ctx) -> Path | None:
     """Folderul pluginului: din repo local sau dintr-un clone GitHub in ~/.ase-moodle/repo."""
     src = Path(ctx.source)
     if src.is_dir():
-        return src / "plugins" / PLUGIN
+        return src / "plugins" / ctx.plugin
     clone = ctx.home / ".ase-moodle" / "repo"
     if clone.exists():
         ctx.run(["git", "-C", str(clone), "pull", "--ff-only"])
@@ -27,7 +27,7 @@ def plugin_dir_for(ctx: Ctx) -> Path | None:
         code, _ = ctx.run(["git", "clone", f"https://github.com/{ctx.source}.git", str(clone)])
         if code != 0:
             return None
-    return clone / "plugins" / PLUGIN
+    return clone / "plugins" / ctx.plugin
 
 
 class AntigravityHarness(Harness):
@@ -41,13 +41,21 @@ class AntigravityHarness(Harness):
 
     def install(self, ctx: Ctx, scope: str) -> list[Step]:
         self.check_scope(scope)
+        self.check_mode(ctx)
         if not self.cli_present(ctx):
             return [Step(self.name, "install", "skipped", "CLI-ul 'agy' nu este in PATH")]
         steps: list[Step] = []
-        code, out = ctx.run(["agy", "mcp", "add", PLUGIN, "--", ctx.python, "-m", "ase_moodle.mcp_server"])
-        steps.append(step_from_result(self.name, "mcp add", code, out))
-        if code == 0 or "already" in out.lower():
-            self.record(ctx, "global", {"kind": "agy-mcp", "name": PLUGIN})
+        selection = getattr(ctx, "selection", None)
+        if selection is None or selection.mcp:
+            code, out = ctx.run(["agy", "mcp", "add", PLUGIN, "--", *server_command(ctx.python)])
+            steps.append(step_from_result(self.name, "mcp add", code, out))
+            if code == 0 or "already" in out.lower():
+                self.record(ctx, "global", {"kind": "agy-mcp", "name": PLUGIN})
+
+        if self.use_mcp(ctx):
+            code, out = ctx.run(["agy", "plugin", "uninstall", ctx.plugin])
+            steps.append(cleanup_step(self.name, "plugin curatat", code, out))
+            return steps
 
         plugin_dir = plugin_dir_for(ctx)
         if plugin_dir is None:
@@ -56,7 +64,10 @@ class AntigravityHarness(Harness):
         code, out = ctx.run(["agy", "plugin", "install", str(plugin_dir)])
         steps.append(step_from_result(self.name, "plugin install", code, out))
         if code == 0 or "already" in out.lower():
-            self.record(ctx, "global", {"kind": "agy-plugin", "name": PLUGIN})
+            self.record(ctx, "global", {"kind": "agy-plugin", "name": ctx.plugin,
+                                        "plugin": ctx.plugin, "path": str(plugin_dir),
+                                        "skills": list(getattr(ctx.selection, "skills", ())),
+                                        "mcp": bool(getattr(ctx.selection, "mcp", True))})
         return steps
 
     def uninstall(self, ctx: Ctx, scope: str = "all") -> list[Step]:
@@ -65,8 +76,13 @@ class AntigravityHarness(Harness):
             return [Step(self.name, "uninstall", "skipped", "CLI-ul 'agy' nu este in PATH")]
         code, out = ctx.run(["agy", "mcp", "remove", PLUGIN])
         steps = [cleanup_step(self.name, "mcp remove", code, out)]
-        code, out = ctx.run(["agy", "plugin", "uninstall", PLUGIN])
-        steps.append(cleanup_step(self.name, "plugin uninstall", code, out))
+        names = {ctx.plugin}
+        for item in self.recorded(ctx, "global"):
+            if item.get("kind") == "agy-plugin" and item.get("name"):
+                names.add(str(item["name"]))
+        for name in sorted(names):
+            code, out = ctx.run(["agy", "plugin", "uninstall", name])
+            steps.append(cleanup_step(self.name, "plugin uninstall", code, out))
         self.forget(ctx, "global")
         return steps
 

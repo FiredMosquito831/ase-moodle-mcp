@@ -7,6 +7,34 @@
         "source": "local",
         "path": "./plugins/ase-moodle"
       }
+    },
+    {
+      "name": "ase-moodle-core",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ase-moodle-core"
+      }
+    },
+    {
+      "name": "ase-moodle-study",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ase-moodle-study"
+      }
+    },
+    {
+      "name": "ase-moodle-skills",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ase-moodle-skills"
+      }
+    },
+    {
+      "name": "ase-moodle-humanizer",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ase-moodle-humanizer"
+      }
     }
   ]
 }

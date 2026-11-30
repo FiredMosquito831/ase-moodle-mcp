@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ase-moodle"
-version = "0.2.4"
+version = "0.3.0"
 description = "Client, CLI si server MCP pentru platforma Moodle BL@ASE (online.ase.ro)"
 readme = "README.md"
 license = {text = "Apache-2.0"}
 authors = [{name = "FiredMosquito831"}]
-keywords = ["moodle", "bl-ase", "ase", "online-ase", "mcp", "model-context-protocol", "claude-code", "codex", "opencode", "antigravity", "ai-agents", "cli", "student-tools"]
+keywords = ["moodle", "politehnica", "ase", "online-ase", "mcp", "model-context-protocol", "claude-code", "codex", "opencode", "antigravity", "ai-agents", "cli", "student-tools"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Education",
@@ -42,4 +42,11 @@ ase-moodle-mcp = "ase_moodle.mcp_server:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-ase_moodle = ["data/*.md"]
+ase_moodle = [
+  "data/*.md",
+  "data/commands/*.md",
+  "data/skills/*/SKILL.md",
+  "data/skills/*/LICENSE*",
+  "data/skills/*/ATTRIBUTION.md",
+  "data/skills/*/reference/*.md",
+]

@@ -21,10 +21,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-PLUGIN = "ase-moodle"
+PLUGIN = "ase-moodle"  # MCP server name; plugin ids can differ per selection
 MARKETPLACE = "ase-moodle-marketplace"
 DEFAULT_SOURCE = "FiredMosquito831/ase-moodle-mcp"
-SCOPES = ("global", "project")
+SCOPES = ("global", "local", "project")  # project is a compatibility alias for local
+CANONICAL_SCOPES = ("global", "local")
+MODES = ("auto", "plugin", "mcp")
+
+
+def normalize_scope(scope: str) -> str:
+    """`project` is accepted everywhere and means `local` (config in the project folder)."""
+    return "local" if scope == "project" else scope
 
 Runner = Callable[..., tuple[int, str]]
 
@@ -55,6 +62,13 @@ class Ctx:
     run: Runner = default_run
     which: Callable[[str], str | None] = shutil.which
     python: str = sys.executable
+    mode: str = "auto"  # auto = plugin acolo unde se poate, altfel MCP; plugin / mcp = explicit
+    plugin: str = PLUGIN  # plugin id from the selected preset/bundle
+    marketplace: str = MARKETPLACE
+    selection: Any = None  # skills.Selection, set by install/update; unused by doctor/uninstall
+    preset: str = "full"
+    skills: Any = None
+    no_mcp: bool = False
 
 
 @dataclass
@@ -111,10 +125,10 @@ def server_command(python: str) -> list[str]:
     return [python, "-m", "ase_moodle.mcp_server"]
 
 
-def skill_text() -> str:
-    from importlib import resources
+def skill_text(name: str = PLUGIN) -> str:
+    from ..skills import skill_files
 
-    return resources.files("ase_moodle").joinpath("data/SKILL.md").read_text(encoding="utf-8")
+    return skill_files(name)["SKILL.md"]
 
 
 class Harness:
@@ -123,25 +137,49 @@ class Harness:
     name = ""
     cli: str | None = None  # executabilul verificat cu which; None = harness-ul e configurat prin fisiere
     capabilities = Capabilities(scopes=SCOPES, needs_restart=False, notes="")
+    # 'plugin' = mecanismul nativ cu skill-uri; 'mcp' = doar serverul MCP.
+    modes: tuple[str, ...] = ("auto", "plugin", "mcp")
+
+    def use_mcp(self, ctx: Ctx) -> bool:
+        """Ce mecanism folosim: selecția, modul explicit, sau auto pe harness-uri fără plugin."""
+        selection = getattr(ctx, "selection", None)
+        if selection is not None and not selection.mcp:
+            return False
+        return ctx.mode == "mcp" or (ctx.mode == "auto" and "plugin" not in self.modes)
+
+    def check_mode(self, ctx: Ctx) -> None:
+        if ctx.mode not in MODES or (ctx.mode != "auto" and ctx.mode not in self.modes):
+            raise ValueError(
+                f"{self.name} nu suporta modul '{ctx.mode}'. Suporta: {', '.join(self.modes)} (sau auto)."
+            )
 
     # ---- scopuri ----
 
     def check_scope(self, scope: str) -> None:
-        if scope not in self.capabilities.scopes:
+        effective = normalize_scope(scope)
+        valid = tuple(normalize_scope(s) for s in self.capabilities.scopes)
+        if effective not in valid:
             hint = f" {self.capabilities.notes}" if self.capabilities.notes else ""
             raise UnsupportedScope(
                 f"{self.name} nu suporta scopul '{scope}'. Suporta: {', '.join(self.capabilities.scopes)}.{hint}"
             )
 
     def expand(self, scope: str) -> list[str]:
-        """'all' = toate scopurile suportate; un scop explicit = validat."""
+        """'all' = scopurile canonice suportate; 'project' e alias pentru 'local'."""
         if scope == "all":
-            return list(self.capabilities.scopes)
+            return [s for s in CANONICAL_SCOPES if s in tuple(map(normalize_scope, self.capabilities.scopes))]
         self.check_scope(scope)
-        return [scope]
+        return [normalize_scope(scope)]
 
     def scope_key(self, ctx: Ctx, scope: str) -> str:
-        return "global" if scope == "global" else f"project:{ctx.project_dir.resolve()}"
+        effective = normalize_scope(scope)
+        return "global" if effective == "global" else f"local:{ctx.project_dir.resolve()}"
+
+    def legacy_scope_keys(self, ctx: Ctx, scope: str) -> tuple[str, ...]:
+        effective = normalize_scope(scope)
+        if effective == "global":
+            return ("global",)
+        return ("local:" + str(ctx.project_dir.resolve()), "project:" + str(ctx.project_dir.resolve()))
 
     def cli_present(self, ctx: Ctx) -> bool:
         return self.cli is None or ctx.which(self.cli) is not None
@@ -169,11 +207,19 @@ class Harness:
         self._save(ctx, data)
 
     def recorded(self, ctx: Ctx, scope: str) -> list[dict[str, Any]]:
-        return self._load(ctx).get(self.scope_key(ctx, scope), {}).get("items", [])
+        data = self._load(ctx)
+        items: list[dict[str, Any]] = []
+        for key in self.legacy_scope_keys(ctx, scope):
+            items.extend(data.get(key, {}).get("items", []))
+        return items
 
     def forget(self, ctx: Ctx, scope: str) -> None:
         data = self._load(ctx)
-        if data.pop(self.scope_key(ctx, scope), None) is not None:
+        changed = False
+        for key in self.legacy_scope_keys(ctx, scope):
+            if data.pop(key, None) is not None:
+                changed = True
+        if changed:
             self._save(ctx, data)
 
     # ---- contract (subclasele il implementeaza) ----

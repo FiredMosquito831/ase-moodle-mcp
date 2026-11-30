@@ -1,18 +1,20 @@
 name: npm
 
-# Publica pe npm pachetul din npm/ la fiecare push pe main care modifica npm/.
-# Foloseste trusted publishing (OIDC): fara token stocat in GitHub.
-# Publica doar daca versiunea din npm/package.json nu exista inca pe npm:
-# ca sa publici o versiune noua, cresti "version" in npm/package.json.
+# Publica pachetul din npm/ pe npmjs.com la tagul vX.Y.Z (acelasi tag ca PyPI).
+# Versiunea din npm/package.json trebuie sa fie exact tagul fara `v`; scripts/release.py
+# verifica acest lucru, iar pasul de mai jos il verifica din nou.
 #
-# Setare pe npmjs.com (o singura data): pachetul ase-moodle-mcp -> Settings ->
-# Trusted publisher -> GitHub Actions -> owner FiredMosquito831, repo ase-moodle-mcp,
-# workflow filename npm.yml, environment gol.
+# Autentificare, in ordine:
+# 1. trusted publishing (OIDC): fara token in GitHub. Pe npmjs.com: pachetul ase-moodle-mcp ->
+#    Settings -> Trusted publisher -> GitHub Actions -> owner FiredMosquito831, repo
+#    ase-moodle-mcp, workflow npm.yml, environment gol.
+# 2. secretul NPM_TOKEN: necesar doar la prima publicare, cand pachetul nu exista inca pe npm
+#    (deci nu are pagina de Settings unde se configureaza trusted publisher). Dupa prima
+#    publicare configureaza trusted publishing si poti sterge secretul.
 
 on:
   push:
-    branches: [main]
-    paths: ["npm/**", ".github/workflows/npm.yml"]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +27,8 @@ jobs:
     defaults:
       run:
         working-directory: npm
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v7
 
@@ -33,15 +37,41 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      - name: Npm nou (trusted publishing cere npm 11.5.1 sau mai nou)
+      - name: npm nou (trusted publishing cere npm 11.5.1 sau mai nou)
         run: npm install -g npm@latest
 
-      - name: Publica versiunea daca e noua
+      - name: Verifica versiunea si continutul pachetului
+        run: |
+          npm run check
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "Tagul $GITHUB_REF_NAME nu corespunde versiunii $VERSION din npm/package.json." >&2
+            exit 1
+          fi
+          echo "Pachet: $NAME@$VERSION"
+          npm pack --dry-run
+
+      - name: Publica (NPM_TOKEN, pentru prima publicare)
+        if: env.NPM_TOKEN != ''
+        env:
+          NODE_AUTH_TOKEN: ${{ env.NPM_TOKEN }}
         run: |
           NAME=$(node -p "require('./package.json').name")
           VERSION=$(node -p "require('./package.json').version")
-          if npm view "$NAME@$VERSION" version > /dev/null 2>&1; then
-            echo "$NAME@$VERSION exista deja pe npm. Cresti versiunea in npm/package.json ca sa publici."
+          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
+            echo "$NAME@$VERSION exista deja pe npm; nimic de publicat."
+          else
+            npm publish --provenance --access public
+          fi
+
+      - name: Publica (trusted publishing / OIDC)
+        if: env.NPM_TOKEN == ''
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
+            echo "$NAME@$VERSION exista deja pe npm; nimic de publicat."
           else
             npm publish --provenance --access public
           fi

@@ -12,12 +12,12 @@ dist/
 .env.*
 !.env.example
 !.env.test
-.ase-moodle/
+.upb-moodle/
 config.json
 *.bak
 *.part
-/ASE-Moodle/
-/Anul3-*/
+/UPB-Moodle/
+.playwright-mcp/
 
 # Configurare specifica calculatorului (instalare pe proiect): contine calea Python locala
 /.codex/

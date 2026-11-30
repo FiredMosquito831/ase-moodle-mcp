@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import actions, activities, auth, install, materials, quiz
+from . import actions, activities, auth, install, materials, quiz, student_profile
+from .skills import ALIASES, PRESETS
 from .client import MoodleClient, MoodleError
 from .config import DEFAULT_BASE_URL, SettingsError, download_root, load_settings, save_settings
 from .courses import fetch_courses, filter_courses
@@ -225,7 +226,14 @@ def cmd_call(args: argparse.Namespace) -> None:
 
 def _install_env(args: argparse.Namespace) -> install.Env:
     project = Path(args.project_dir).expanduser().resolve() if getattr(args, "project_dir", None) else Path.cwd()
-    return install.Env(source=getattr(args, "source", None) or install.default_source(), project_dir=project)
+    return install.Env(
+        source=getattr(args, "source", None) or install.default_source(),
+        project_dir=project,
+        mode=getattr(args, "mode", "auto"),
+        preset=getattr(args, "preset", "full") or "full",
+        skills=getattr(args, "skills", None),
+        no_mcp=bool(getattr(args, "no_mcp", False)),
+    )
 
 
 def cmd_harness(args: argparse.Namespace) -> None:
@@ -276,7 +284,43 @@ def cmd_sync_plugin(args: argparse.Namespace) -> None:
     root = install.repo_root()
     if root is None:
         raise SystemExit("Nu gasesc radacina repo-ului (ruleaza din sursa, cu pip install -e).")
-    _out({"synced": str(install.sync_plugin_skill(root))})
+    _out({"synced": [str(p) for p in install.sync_plugin_skills(root)]})
+
+
+def _profile_value(raw: str) -> object:
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return raw
+
+
+def cmd_profile(args: argparse.Namespace) -> None:
+    project = Path(args.project_dir).expanduser().resolve() if args.project_dir else Path.cwd()
+    if args.profile_action == "show":
+        view = student_profile.load_profile(project, None)
+        data = view.effective if args.scope == "effective" else student_profile._read(
+            student_profile.profile_paths(project)[0 if args.scope == "global" else 1]
+        )
+        _out({"scope": args.scope, "profile": data, "sources": view.sources,
+              "files": [str(p) for p in view.files]})
+        return
+    scope = args.scope
+    if scope not in ("global", "local"):
+        raise SystemExit("Pentru set/clear, scope trebuie să fie global sau local.")
+    if args.profile_action == "clear":
+        path = student_profile.clear_profile(scope, project)
+        _out({"cleared": str(path) if path else None, "scope": scope})
+        return
+    updates = {}
+    for item in args.set:
+        key, _, raw = item.partition("=")
+        if not raw and "=" not in item:
+            raise SystemExit("Folosește --set CHEIE=VALOARE")
+        updates[key.strip()] = _profile_value(raw)
+    if not updates:
+        raise SystemExit("Lipseste cel puțin un --set CHEIE=VALOARE")
+    path = student_profile.save_profile(updates, scope, project)
+    _out({"saved": str(path), "scope": scope, "keys": sorted(updates)})
 
 
 # ---------- parser ----------
@@ -307,7 +351,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_login)
 
     p = sub.add_parser("logout", help="Sterge tokenul salvat")
-    p.add_argument("--forget-browser", action="store_true", help="sterge si profilul browserului (sesiunea Google)")
+    p.add_argument("--forget-browser", action="store_true", help="sterge si profilul browserului (sesiunea ASE)")
     p.set_defaults(func=cmd_logout)
 
     sub.add_parser("auth-status", help="Verifica daca tokenul salvat functioneaza").set_defaults(func=cmd_auth_status)
@@ -444,29 +488,65 @@ def build_parser() -> argparse.ArgumentParser:
 
     def add_scope(p: argparse.ArgumentParser, default: str, choices: list[str]) -> None:
         p.add_argument("--scope", choices=choices, default=default,
-                       help="global: pentru tot calculatorul; project: doar folderul proiectului (Antigravity ramane global)")
+                       help="global (implicit): tot calculatorul; local/project: doar folderul proiectului "
+                            "(project e alias; Antigravity ramane global)")
         p.add_argument("--project-dir", help="folderul proiectului (implicit: folderul curent)")
 
-    p = sub.add_parser("install", help="Configureaza pluginul in Claude Code, Codex, opencode si/sau Antigravity")
+    def add_selection(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--preset", choices=[*PRESETS, *ALIASES], default="full",
+                       help="set de skill-uri: full (implicit), core, study, skills-only, humanizer-only")
+        p.add_argument("--skills", action="append", metavar="LIST",
+                       help="skill-uri sau liste separate prin virgulă; repetabil. Ex: --skills materials-sync,study-pack")
+        p.add_argument("--no-mcp", action="store_true", help="doar skill-urile, fără serverul MCP")
+
+    def add_mode(p: argparse.ArgumentParser) -> None:
+        p.add_argument(
+            "--mode", choices=list(install.MODES), default="auto",
+            help="auto: plugin acolo unde e suportat (Claude, Codex, agy), altfel MCP; "
+                 "plugin: plugin + skill-uri; mcp: doar serverul MCP",
+        )
+
+    p = sub.add_parser("install", help="Configureaza pluginul sau serverul MCP in CLI-urile alese")
     p.add_argument("targets", **targets)
     p.add_argument("--source", help="sursa marketplace-ului: cale locala sau owner/repo (implicit: FiredMosquito831/ase-moodle-mcp, de pe GitHub)")
-    add_scope(p, "global", ["global", "project"])
+    add_scope(p, "global", ["global", "local", "project"])
+    add_mode(p)
+    add_selection(p)
     p.set_defaults(func=cmd_install)
 
-    p = sub.add_parser("uninstall", help="Elimina configurarea din CLI-urile alese")
+    p = sub.add_parser("uninstall", help="Elimina configurarea din CLI-urile alese (plugin si/sau MCP)")
     p.add_argument("targets", **targets)
     p.add_argument("--source", help="sursa folosita la instalare (pentru calea plugin-ului)")
-    add_scope(p, "all", ["global", "project", "all"])
+    add_scope(p, "all", ["global", "local", "project", "all"])
+    add_mode(p)
     p.set_defaults(func=cmd_uninstall)
 
     p = sub.add_parser("update", help="Actualizeaza pluginul in CLI-urile alese (marketplace + plugin)")
     p.add_argument("targets", **targets)
     p.add_argument("--source", help="sursa marketplace-ului (implicit: GitHub)")
-    add_scope(p, "global", ["global", "project"])
+    add_scope(p, "global", ["global", "local", "project"])
+    add_mode(p)
+    add_selection(p)
     p.set_defaults(func=cmd_update)
 
+    p = sub.add_parser("profile", help="Profilul local al studentului (fără secrete)")
+    psub = p.add_subparsers(dest="profile_action", required=True)
+    ps = psub.add_parser("show", help="Afișează profilul efectiv, global sau local")
+    ps.add_argument("--scope", choices=["effective", "global", "local"], default="effective")
+    ps.add_argument("--project-dir", help="folderul proiectului pentru profilul local")
+    ps.set_defaults(func=cmd_profile)
+    ps = psub.add_parser("set", help="Scrie una sau mai multe chei")
+    ps.add_argument("--scope", choices=["global", "local"], required=True)
+    ps.add_argument("--set", action="append", metavar="KEY=VALUE", required=True)
+    ps.add_argument("--project-dir", help="folderul proiectului pentru profilul local")
+    ps.set_defaults(func=cmd_profile)
+    ps = psub.add_parser("clear", help="Șterge profilul din scope-ul ales")
+    ps.add_argument("--scope", choices=["global", "local"], required=True)
+    ps.add_argument("--project-dir", help="folderul proiectului pentru profilul local")
+    ps.set_defaults(func=cmd_profile)
+
     sub.add_parser("doctor", help="Verifica starea instalarii, tokenul si procesele MCP").set_defaults(func=cmd_doctor)
-    sub.add_parser("sync-plugin", help="(dezvoltare) copiaza SKILL.md canonic in plugin").set_defaults(func=cmd_sync_plugin)
+    sub.add_parser("sync-plugin", help="(dezvoltare) sincronizează variantele de plugin").set_defaults(func=cmd_sync_plugin)
 
     # Comenzi per harness: fiecare are doar optiunile care au sens pentru el (vezi capabilities in adaptor).
     from .harnesses import REGISTRY
@@ -475,6 +555,8 @@ def build_parser() -> argparse.ArgumentParser:
         hp = sub.add_parser(harness_name, help=f"{harness_name}: install, update, uninstall, doctor (doar acest harness)")
         hsub = hp.add_subparsers(dest="harness_action", required=True)
         scopes = list(harness.capabilities.scopes)
+        if "project" in scopes and "local" not in scopes:
+            scopes.append("local")
         for action in ("install", "update", "uninstall", "doctor"):
             ap = hsub.add_parser(action, help=f"{action} pentru {harness_name}")
             if action != "doctor":
@@ -485,6 +567,9 @@ def build_parser() -> argparse.ArgumentParser:
                 )
             if action in ("install", "update"):
                 ap.add_argument("--source", help="sursa marketplace-ului (implicit: GitHub)")
+                add_selection(ap)
+            if action in ("install", "update", "uninstall"):
+                add_mode(ap)
             ap.add_argument("--project-dir", help="folderul proiectului (implicit: folderul curent)")
             ap.set_defaults(func=cmd_harness, harness=harness_name)
 

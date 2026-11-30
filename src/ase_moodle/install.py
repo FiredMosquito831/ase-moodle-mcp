@@ -15,9 +15,11 @@ from pathlib import Path
 
 from .harnesses.base import (
     DEFAULT_SOURCE,
+    MODES,
     PLUGIN,
     SCOPES,
     Ctx,
+    normalize_scope,
     Step,
     UnsupportedScope,
     default_source,
@@ -27,23 +29,29 @@ from .harnesses.base import (
 )
 from .config import find_dotenv, load_settings
 from .harnesses import REGISTRY
+from .skills import materialize, resolve_selection, sync_presets
 
 Env = Ctx
 TARGETS = tuple(REGISTRY)
 UNINSTALL_SCOPES = (*SCOPES, "all")
 
 __all__ = [
-    "DEFAULT_SOURCE", "Env", "PLUGIN", "SCOPES", "TARGETS", "Step", "default_source", "doctor", "install",
-    "repo_root", "server_command", "skill_text", "sync_plugin_skill", "uninstall", "update",
+    "DEFAULT_SOURCE", "Env", "MODES", "PLUGIN", "SCOPES", "TARGETS", "Step", "default_source", "doctor", "install",
+    "repo_root", "server_command", "skill_text", "sync_plugin_skill", "sync_plugin_skills", "uninstall", "update",
 ]
 
 
 def sync_plugin_skill(root: Path) -> Path:
-    """Copiaza SKILL.md canonic (din pachet) in plugin, ca sa ramana identice."""
+    """Compatibilitate: sincronizează skill-ul de bază."""
     target = root / "plugins" / PLUGIN / "skills" / PLUGIN / "SKILL.md"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(skill_text(), encoding="utf-8")
     return target
+
+
+def sync_plugin_skills(root: Path) -> list[Path]:
+    """Scrie toate variantele de plugin din manifestele canonice."""
+    return sync_presets(root)
 
 
 def _targets(names: list[str] | None) -> list[str]:
@@ -56,16 +64,36 @@ def _targets(names: list[str] | None) -> list[str]:
 
 
 def _check(scope: str, valid: tuple[str, ...]) -> None:
-    if scope not in valid:
+    effective = normalize_scope(scope)
+    if scope != "all" and effective not in tuple(map(normalize_scope, valid)):
         raise ValueError(f"Scop necunoscut: {scope}. Valide: {', '.join(valid)}")
+
+
+def _prepare_selection(env: Env) -> Env:
+    """Resolve skills/MCP flags into plugin identity; materialize custom bundles."""
+    selection = resolve_selection(
+        preset=getattr(env, "preset", "full") or "full",
+        skills=getattr(env, "skills", None),
+        no_mcp=bool(getattr(env, "no_mcp", False)),
+        mcp_mode=getattr(env, "mode", "auto") == "mcp",
+    )
+    env.selection = selection
+    env.plugin = selection.plugin
+    env.marketplace = selection.marketplace
+    if selection.preset == "custom":
+        env.source = str(materialize(env.home, selection).root)
+    return env
 
 
 def _dispatch(names, env, scope, action, method_name, valid_scopes):
     _check(scope, valid_scopes)
+    env = _prepare_selection(env)
+    scope = normalize_scope(scope)
     explicit = bool(names) and "all" not in names
     steps: list[Step] = []
     for name in _targets(names):
         harness = REGISTRY[name]
+        harness.check_mode(env)
         try:
             steps += getattr(harness, method_name)(env, scope)
         except UnsupportedScope as exc:
@@ -88,9 +116,11 @@ def update(names: list[str] | None = None, env: Env | None = None, scope: str = 
 def uninstall(names: list[str] | None = None, env: Env | None = None, scope: str = "all") -> list[Step]:
     env = env or Env(source=default_source())
     _check(scope, UNINSTALL_SCOPES)
+    scope = normalize_scope(scope)
     explicit = bool(names) and "all" not in names
     steps: list[Step] = []
     for name in _targets(names):
+        REGISTRY[name].check_mode(env)
         try:
             steps += REGISTRY[name].uninstall(env, scope)
         except UnsupportedScope as exc:

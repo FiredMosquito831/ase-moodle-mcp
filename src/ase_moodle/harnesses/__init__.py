@@ -8,10 +8,11 @@ from .base import Capabilities, Ctx, Harness, Step, UnsupportedScope
 from .claude import ClaudeHarness
 from .codex import CodexHarness
 from .opencode import OpencodeHarness
+from .opencode2 import Opencode2Harness
 
 REGISTRY: dict[str, Harness] = {
     harness.name: harness
-    for harness in (ClaudeHarness(), CodexHarness(), OpencodeHarness(), AntigravityHarness())
+    for harness in (ClaudeHarness(), CodexHarness(), OpencodeHarness(), Opencode2Harness(), AntigravityHarness())
 }
 
 __all__ = ["REGISTRY", "Capabilities", "Ctx", "Harness", "Step", "UnsupportedScope"]

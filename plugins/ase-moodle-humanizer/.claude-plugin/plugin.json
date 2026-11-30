@@ -1,0 +1,17 @@
+{
+  "name": "ase-moodle-humanizer",
+  "version": "0.3.0",
+  "description": "ASE Moodle MCP server and study skills for BL@ASE",
+  "author": {
+    "name": "FiredMosquito831"
+  },
+  "homepage": "https://github.com/FiredMosquito831/ase-moodle-mcp",
+  "repository": "https://github.com/FiredMosquito831/ase-moodle-mcp",
+  "keywords": [
+    "moodle",
+    "ase",
+    "politehnica",
+    "mcp",
+    "education"
+  ]
+}

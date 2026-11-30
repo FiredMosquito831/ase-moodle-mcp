@@ -14,9 +14,9 @@ ase-moodle login
 
 ### Login-ul din browser expiră (`Nu am primit tokenul în timpul limitei`)
 
-- Fereastra s-a deschis, dar nu te-ai logat (sau n-ai ajuns pe pagina cu tokenul). Rulează din nou și loghează-te cu Google.
+- Fereastra s-a deschis, dar nu te-ai logat (sau n-ai ajuns pe pagina cu tokenul). Rulează din nou și loghează-te cu Google (utilizator, parolă și codul unic).
 - Crește timpul: `ase-moodle login --timeout 600`.
-- Încearcă metoda manuală: `ase-moodle login --method manual`.
+- Dacă ai deja un token, folosește `ase-moodle login --token-stdin` (metoda manuală are nevoie de un token obținut de tine, vezi mai jos).
 
 ### „Browserul pentru login nu e instalat”
 
@@ -28,17 +28,17 @@ Pe Linux (și pe macOS) Playwright are nevoie de Chromium. Mesajul de eroare con
 
 Rulează comanda din mesaj, nu un `python` oarecare din PATH: alt Python poate avea altă versiune de Playwright și instalează altă revizie de Chromium.
 
-Sau folosește `--method manual`.
+### Browserul se deschide, dar ASE refuză login-ul
 
-### Browserul se deschide, dar Google refuză login-ul
-
-Unele conturi Google cer verificare suplimentară. Termin-o în fereastră. Dacă Google afișează „browserul nu e sigur”, folosește `--method manual`: tokenul îl copiezi din browserul tău obișnuit.
+- Verifică autentificarea Google. Dacă fereastra a stat mult deschisă, rulează din nou `ase-moodle login`.
+- Dacă ai mai multe conturi ASE (student, master, doctorat), folosește contul care are cursurile în Moodle.
+- Dacă Google cere o metodă de verificare pe care nu o ai la îndemână, autentifică-te întâi în browserul tău obișnuit pe `online.ase.ro`, apoi rulează din nou comanda.
 
 ### Metoda manual nu găsește tokenul
 
+- Pagina **Chei de securitate nu afișează tokenul mobil** pe Moodle 5.3 (doar cheia RSS), deci nu ai ce copia de acolo. Folosește metoda browser sau `--token-stdin` cu un token obținut de la administratorul platformei.
 - Pe Linux, instalează `xclip`, `xsel` sau `wl-paste`. Fără ele, clipboard-ul nu se citește.
 - Verifică că ai copiat exact șirul de 32 de caractere (fără spații).
-- Pentru test, `ase-moodle login --token-stdin` acceptă tokenul direct.
 
 ### `auth-status` spune că tokenul nu merge
 
@@ -97,6 +97,18 @@ Codex cere să marchezi folderul ca proiect de încredere. Deschide folderul și
 ### `opencode.json` nu e JSON valid
 
 Instalatorul se oprește și nu-l modifică. Corectează fișierul (virgule, ghilimele) și rulează din nou. Există și copie `.bak` de la rularea anterioară.
+
+### OpenCode 1 și OpenCode 2 nu văd același server
+
+Au chei diferite în același fișier: `mcp.ase-moodle` (v1) și `mcp.servers.ase-moodle` (v2). Instalează pentru fiecare client: `ase-moodle install opencode --scope global` și `ase-moodle install opencode2 --scope global`. `uninstall` pe unul nu îl șterge pe celălalt. Repornește clientul după schimbare.
+
+### `--mode mcp` nu aduce skill-urile
+
+Așa e: modul `mcp` adaugă doar serverul MCP, fără plugin/skill. Folosește `ase-moodle install claude` (sau `codex`, `antigravity`) cu modul implicit `auto`/`plugin` dacă vrei skill-urile și comenzile `/ase-*`.
+
+### `npx ase-moodle-mcp install ...` spune că lipsește pachetul Python
+
+Launcherul îl instalează automat. Dacă ai setat `ASE_MOODLE_NO_AUTO_INSTALL=1`, rulează manual `pipx install git+https://github.com/FiredMosquito831/ase-moodle-mcp.git`, apoi repetă comanda.
 
 ### Antigravity: `--scope project` e sărit
 
@@ -167,6 +179,10 @@ Quizul e închis, sau ai atins limita de încercări. Mesajul Moodle explică.
 
 Link-ul a expirat sau nu ai acces. Mesajul e în `_rezumat.json`.
 
+
+### `optionale lipsa: ...` pentru un modul care apare în curs
+
+
 ## Linux
 
 ### Testele eșuează
@@ -187,7 +203,7 @@ sudo apt install wl-clipboard # Wayland
 ### `doctor` arată `functii Moodle` cu `warning`
 
 - `obligatorii lipsa: ...`: site-ul (de obicei după o actualizare Moodle) nu mai are funcțiile listate. Uneltele care le folosesc vor da eroare. Actualizează pachetul (`ase-moodle update`); dacă tot lipsesc, deschide un issue cu linia din `doctor`.
-- `optionale lipsa: ...` singur nu e o problemă: pachetul are o rezervă sau sare acel tip de material la descărcare.
+- `optionale lipsa: ...` singur nu e o problemă: pachetul sare peste acel tip de material la descărcare.
 - `nu s-a putut verifica site-ul`: site-ul nu răspunde sau tokenul nu merge. Verifică `ase-moodle auth-status`.
 
 ### `doctor` raportează metadatele pachetului rupte

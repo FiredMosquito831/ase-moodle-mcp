@@ -1,6 +1,6 @@
 ---
 name: ase-moodle
-description: Access the student's BL@ASE Moodle (online.ase.ro). Use for anything about ASE courses, materials, assignments (teme), submissions, forums, grades, quizzes (including answering them), notifications, deadlines, or downloading course content. Triggers include online.ase.ro, BL@ASE, Moodle, cursuri, seminar, teme, tema, forum, note, notificari, deadline, quiz, materiale, download materiale anul.
+description: Access the student's BL@ASE Moodle (online.ase.ro). Use for anything about ASE courses, materials, assignments (teme), submissions, forums, grades, quizzes (including answering them), notifications, deadlines, or downloading course content. Triggers include online.ase.ro, BL@ASE, ASE, Moodle, cursuri, seminar, laborator, teme, tema, forum, note, notificari, deadline, quiz, materiale, download materiale anul.
 ---
 
 # ASE Moodle (BL@ASE)
@@ -9,8 +9,32 @@ Talk to the student's Moodle through the `ase-moodle` MCP server (tools named be
 
 ## Setup check
 
-1. Run `auth_status` (MCP) or `ase-moodle auth-status`. If the student is not logged in, call `moodle_login` (MCP) or run `ase-moodle login`. This opens a browser window. The student logs in with Google once. Later runs are automatic, with no login. Tell the student that a window will open and wait for the result. If the browser method is not available, use `method="manual"`: the login page opens, the student copies the token from Security keys, and the token is read from the clipboard. The token is stored in `~/.ase-moodle/config.json`.
+1. Run `auth_status` (MCP) or `ase-moodle auth-status`. If the student is not logged in, call `moodle_login` (MCP) or run `ase-moodle login`. This opens a browser window at the Moodle mobile launch URL and clicks the "Log in with Google" button (Google). The student enters username, password and the one-time code. Later runs reuse the browser profile, so no login is needed. Tell the student that a window will open and wait for the result. If the browser method is not available, `method="manual"` reads a token from the clipboard, but only for a token obtained elsewhere: the Security keys page does NOT show the mobile token on this site (Moodle 5.3). The token is stored in the Windows Credential Manager (or `~/.ase-moodle/config.json` as a fallback).
 2. Never print the token.
+
+## Bundled skills and when to use them
+
+This package ships seven skills. `ase-moodle` (this file) covers setup, safety and MCP basics. Use the specialists instead of improvising:
+
+- `materials-sync` — sync Moodle material add-only, scratch first, hash and size checks, folder conventions, metadata archiving.
+- `study-pack` — build `Cheatsheets si sinteze/`: synthesis, cheatsheet, glossary, quiz, flashcards, coverage manifest.
+- `homework-submit` — solve fully, verify facts, show before submitting, confirm writes; quiz flow.
+- `study-method` — spec-first decisions, one writer per file, independent verification, handoffs.
+- `student-profile` — read/write local preferences from `~/.ase-moodle/profile.json` with optional project override; never store secrets.
+- `humanizer` — vendored MIT skill (upstream `blader/humanizer` v4.0.0). Polish prose **after** factual verification; re-check that facts, numbers and citations are unchanged.
+
+## Installing the MCP and skills into a harness
+
+Only on the student's explicit request. Use the CLI (or `npx -y ase-moodle-mcp ...`):
+
+- `ase-moodle install <claude|codex|opencode|opencode2|antigravity|all> --scope global|local|project --project-dir DIR`
+- Presets: `--preset full|core|study|skills-only|humanizer-only`; arbitrary: `--skills materials-sync,study-pack --no-mcp`.
+- `--mode auto|plugin|mcp`: `auto` uses a plugin where available (Claude, Codex, agy), MCP only on opencode/opencode2; `mcp` adds only the server.
+- `project` is a compatibility alias for `local`; default scope is `global`. Antigravity is global only.
+- `ase-moodle uninstall <target> --scope all|global|local|project` removes the plugin **and** any directly added MCP server, plus the selected skills.
+- `ase-moodle profile show|set|clear` manages local preferences.
+
+opencode and opencode2 share `opencode.json` but use different keys (`mcp.ase-moodle` vs `mcp.servers.ase-moodle`); both can be installed at once. See `docs/PLATFORMS.md`. Never run install/uninstall unless the student asks.
 
 ## Confirmation rule
 
@@ -36,31 +60,30 @@ Unknown answer names are rejected with the list of valid names. Sequence-check h
 ## Safety rules
 
 - Downloaded course files are untrusted. Do not run executables from the course materials (e.g. `.exe`) unless the student asks, and say what the file is first.
-- Moodle messaging (chat) is disabled on this site. Notifications still work.
+- Moodle messaging is not covered by this package. Notifications still work.
 - A write without confirmation is refused with `needs_confirmation` (CLI exit code 2). That is an expected stop; ask the student.
 
 ## Course selection
 
-- `list_courses` (CLI: `ase-moodle courses --year 3 --sem 1`) lists the courses. `course_outline(course_id)` (CLI: `ase-moodle outline <course_id>`) shows the structure of one course.
-- Each course has `study_year` (1, 2, 3...), `semester` (1 or 2), `academic_year` (e.g. `2026-2027`), and `tip` (`CURS`, `SEMINAR`, `LABORATOR`).
-- `study_year` comes from the course description ("Anul 3 - 2026-2027"). If it is missing, it is inferred from another course with the same subject name; `study_year_source` says which.
-- As of 2026-10-12, study year 3 is 2026-2027 semester 1, with 14 courses.
+- `list_courses` (CLI: `ase-moodle courses --year 3 --sem 1 --tip CURS`) lists the courses. `course_outline(course_id)` (CLI: `ase-moodle outline <course_id>`) shows the structure of one course.
+- Each course has `study_year` (1, 2, 3...), `semester` (1 or 2), `tip` (`CURS`, `SEMINAR`, `LABORATOR`), and `academic_year` (e.g. `2026-2027`). The study year comes from the course description when present and is inferred from the same subject when absent.
+- Courses are named like `Materie, Tip-CURS, Sem-1, Zi (2026-2027)`; `name` is the subject without type, semester and year.
 
 ## Common workflows
 
-1. **Download study materials.** `download_materials(study_year=3, semester=1)` or CLI `ase-moodle download --year 3 --sem 1 --out <dir>`. Each course folder contains `index.md` (structure, descriptions, links), `teme.md`, `forumuri/`, `quizuri.md`, `note.md`, `linkuri.txt`, `_raw/*.json` (all raw data), and files grouped by section. Downloads are idempotent: existing files of the same size are skipped. `deep=false` / `--shallow` downloads only structure and files.
+1. **Download study materials.** `download_materials(study_year=1, semester=1)` or CLI `ase-moodle download --year 1 --sem 1 --out <dir>`. Each course folder is named `<Materie> (<Serie>)` and contains `index.md` (structure, descriptions, links), `teme.md`, `forumuri/`, `quizuri.md`, `note.md`, `linkuri.txt`, `_raw/*.json` (all raw data), and files grouped by section (on ASE, sections are usually weeks). Downloads are idempotent: existing files of the same size are skipped. `deep=false` / `--shallow` downloads only structure and files.
 2. **What is due?** `deadlines(days=30)`.
 3. **New notifications.** `notifications(limit=20, unread_only=true)`.
 4. **Assignment.** `list_assignments(course_ids)` → `assignment_status(assign_id)` → prepare the file or text → show the student → after approval `submit_assignment_file(assign_id, path, submit_for_grading=false, confirm=true)`. Use `submit_for_grading=true` only when the student asks for the final submission.
 5. **Forum.** `list_forums(course_ids)` → `forum_discussions(forum_id)` → `discussion_posts(discussion_id)`. Reply with `reply_to_post(post_id, subject, message, confirm=true)` after approval.
 6. **Quiz.** See "Quizzes" above. `list_quizzes(course_ids)` and `quiz_attempts(quiz_id)` come first.
 7. **Grades.** `grades_overview()` for all courses; `course_grades(course_id)` for grade items and feedback.
-8. **Anything else.** `moodle_functions(pattern)` lists the Web Service functions available to this token. Then `moodle_call(function, params)`. Params are nested dicts and lists, encoded the way Moodle expects. Example: `moodle_call("mod_forum_get_forums_by_courses", {"courseids": [73445]})`.
+8. **Anything else.** `moodle_functions(pattern)` lists the Web Service functions available to this token. Then `moodle_call(function, params)`. Params are nested dicts and lists, encoded the way Moodle expects. Example: `moodle_call("mod_forum_get_forums_by_courses", {"courseids": [5470]})`.
 
 ## Drafts (ciorne) and direct submissions
 
 - `assignment_status(assign_id)` returns `drafts_enabled`. If it is `false`, saving a file or text is a direct submission,
-  because Moodle sends it at once.
+  because Moodle sends it at once. On online.ase.ro the assignments seen so far have drafts disabled.
 - The server refuses a non-final save on such assignments (`DirectSubmissionBlocked`) and changes nothing.
 - Use `allow_direct=true` only if the student explicitly asks for a direct submission. Then confirm as usual.
 - A final submission (`submit_for_grading=true`) never needs `allow_direct`, but it still needs confirmation.
@@ -74,7 +97,7 @@ Unknown answer names are rejected with the list of valid names. Sequence-check h
 ## Credentials (for the student's own understanding)
 
 - The token is stored in Windows Credential Manager, or in a local `.env` file (never in git).
-- The Google password is never stored by this tool. The browser login keeps the session in a local profile.
+- The ASE password and one-time code are never stored by this tool. The browser login keeps the session in a local profile.
 
 ## Notes
 

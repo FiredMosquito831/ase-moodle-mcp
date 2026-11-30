@@ -1,7 +1,7 @@
 {
   "name": "ase-moodle",
-  "version": "0.2.4",
-  "description": "Access to BL@ASE Moodle (online.ase.ro): courses, materials download, assignments, forums, grades, quizzes, notifications and deadlines, through an MCP server.",
+  "version": "0.3.0",
+  "description": "ASE Moodle MCP server and study skills for BL@ASE",
   "author": {
     "name": "FiredMosquito831"
   },
@@ -10,9 +10,8 @@
   "keywords": [
     "moodle",
     "ase",
-    "bl@ase",
+    "politehnica",
     "mcp",
     "education"
-  ],
-  "mcpServers": "./.mcp.json"
+  ]
 }

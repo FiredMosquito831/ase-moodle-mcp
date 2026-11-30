@@ -1,17 +1,42 @@
 {
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "ase-moodle-marketplace",
   "owner": {
     "name": "FiredMosquito831"
   },
   "metadata": {
-    "description": "Plugin marketplace for BL@ASE Moodle (online.ase.ro) access from Claude Code and other agents",
-    "version": "0.2.4"
+    "description": "ASE Moodle MCP server and study skills for Claude Code and other agents",
+    "version": "0.3.0"
   },
   "plugins": [
     {
       "name": "ase-moodle",
-      "description": "Access to BL@ASE Moodle: courses, materials, assignments, forums, grades, quizzes, notifications, deadlines",
+      "description": "Full bundle: MCP server plus all seven skills (default)",
       "source": "./plugins/ase-moodle",
+      "strict": false
+    },
+    {
+      "name": "ase-moodle-core",
+      "description": "MCP server plus the core ase-moodle skill only",
+      "source": "./plugins/ase-moodle-core",
+      "strict": false
+    },
+    {
+      "name": "ase-moodle-study",
+      "description": "MCP server plus the six study and safety skills, without humanizer",
+      "source": "./plugins/ase-moodle-study",
+      "strict": false
+    },
+    {
+      "name": "ase-moodle-skills",
+      "description": "All seven skills without the MCP server",
+      "source": "./plugins/ase-moodle-skills",
+      "strict": false
+    },
+    {
+      "name": "ase-moodle-humanizer",
+      "description": "Vendored Humanizer skill only, without the MCP server",
+      "source": "./plugins/ase-moodle-humanizer",
       "strict": false
     }
   ]

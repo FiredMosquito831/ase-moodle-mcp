@@ -39,7 +39,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: false
@@ -68,10 +68,17 @@ jobs:
           test -f "dist/ase_moodle-${VERSION}.tar.gz"
           unzip -l "dist/ase_moodle-${VERSION}-py3-none-any.whl" > wheel.txt
           grep -q ' ase_moodle/data/SKILL.md$' wheel.txt
+          for skill in materials-sync study-pack homework-submit study-method student-profile humanizer; do
+            grep -q " ase_moodle/data/skills/${skill}/SKILL.md$" wheel.txt
+          done
+          grep -q ' ase_moodle/data/skills/humanizer/LICENSE$' wheel.txt
+          grep -q ' ase_moodle/data/skills/humanizer/ATTRIBUTION.md$' wheel.txt
+          grep -q ' ase_moodle/data/commands/ase-sync.md$' wheel.txt
           grep -q ' ase_moodle/mcp_server.py$' wheel.txt
           grep -q " ase_moodle-${VERSION}.dist-info/entry_points.txt$" wheel.txt
           tar -tzf "dist/ase_moodle-${VERSION}.tar.gz" > sdist.txt
           grep -q "^ase_moodle-${VERSION}/src/ase_moodle/data/SKILL.md$" sdist.txt
+          grep -q "^ase_moodle-${VERSION}/src/ase_moodle/data/skills/humanizer/SKILL.md$" sdist.txt
 
       - name: SHA-256
         run: |
@@ -104,7 +111,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: false
@@ -235,7 +242,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: false

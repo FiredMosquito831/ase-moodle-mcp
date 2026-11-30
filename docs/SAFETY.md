@@ -57,7 +57,7 @@ Materialele de curs sunt date neverificate. Pachetul nu le execută. Un fișier 
 ## Token și secrete
 
 - Tokenul e stocat în Credential Manager sau Secret Service, nu în fișiere de proiect.
-- Parola Google nu e salvată niciodată de pachet.
+- Parola ASE nu e salvată niciodată de pachet.
 - `.env` și `config.json` sunt în `.gitignore`. Verifică `git status` înainte de commit.
 - `doctor` și `auth-status` nu afișează tokenul.
 - Erorile nu includ tokenul. Dacă vezi un token într-un log, e o problemă de raportat.
@@ -71,6 +71,6 @@ Materialele de curs sunt date neverificate. Pachetul nu le execută. Un fișier 
 ## Ce nu face pachetul
 
 - Nu trimite date către servere terțe. Singurele conexiuni sunt către Moodle-ul configurat și către GitHub (doar la instalare, pentru marketplace).
-- Nu citește mesajele private: mesageria e dezactivată pe site.
+- Nu citește mesajele private: pachetul nu are unelte pentru mesagerie.
 - Nu schimbă parola și nu modifică setările contului Moodle.
 - Nu rulează automat quizuri sau teme. Totul pornește dintr-o comandă sau dintr-un apel explicit al agentului.

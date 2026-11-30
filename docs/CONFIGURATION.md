@@ -52,14 +52,14 @@ Conține de obicei:
 ```
 
 - `token_store`: `keyring` (tokenul e în Credential Manager sau Secret Service) sau `file` (tokenul e în același fișier, cu permisiuni restrânse).
-- Nu conține parola Google.
+- Nu conține parola ASE.
 - Pe Windows și Linux, fișierul are acces doar pentru tine.
 
 ## Folderul de descărcare
 
 `ase-moodle download` pune materialele în `ASE_MOODLE_DOWNLOADS`, sau în `~/ASE-Moodle` dacă variabila lipsește. `--out DIR` are prioritate față de ambele.
 
-Structura: `<Materie> - <CURS|SEMINAR|LABORATOR>/<secțiune>/...`, cu `index.md`, `teme.md`, `forumuri/`, `quizuri.md`, `note.md`, `linkuri.txt` și `_raw/*.json`.
+Structura: `<Materie> (<Serie>)/<secțiune>/...`, cu `index.md`, `teme.md`, `forumuri/`, `quizuri.md`, `note.md`, `linkuri.txt` și `_raw/*.json`. Pe ASE secțiunile sunt de obicei săptămâni (`29.09 - 04.10`).
 
 ## Folderul proiectului (instalare pe scop de proiect)
 

@@ -3,7 +3,7 @@
 
 Utilizare:
     python tests/smoke_mcp.py [--tools 28] [--timeout 180] -- <comanda...>
-    python tests/smoke_mcp.py -- uvx --isolated --from dist/ase_moodle-0.2.4-py3-none-any.whl ase-moodle-mcp
+    python tests/smoke_mcp.py -- uvx --isolated --from dist/ase_moodle-0.2.5-py3-none-any.whl ase-moodle-mcp
 
 Trimite `initialize` imediat (ca un client real), apoi `notifications/initialized` si `tools/list`.
 Nu apeleaza nicio unealta. Serverul primeste ASE_MOODLE_URL=http://127.0.0.1:9 (nimic nu asculta acolo),

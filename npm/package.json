@@ -1,10 +1,10 @@
 {
   "name": "ase-moodle-mcp",
-  "version": "0.2.2",
-  "description": "MCP server and CLI for Moodle BL@ASE (online.ase.ro): courses, assignments, forums, grades, quizzes and deadlines for Claude Code, Codex, opencode and Antigravity.",
+  "version": "0.3.0",
+  "description": "MCP server and CLI for Moodle BL@ASE (online.ase.ro): courses, materials, assignments, forums, grades, quizzes, notifications and deadlines for Claude Code, Codex, opencode and Antigravity.",
   "keywords": [
     "moodle",
-    "bl-ase",
+    "politehnica",
     "ase",
     "online-ase",
     "mcp",
@@ -18,21 +18,36 @@
     "student-tools"
   ],
   "license": "Apache-2.0",
-  "author": "FiredMosquito831 (https://github.com/FiredMosquito831)",
+  "author": {
+    "name": "FiredMosquito831",
+    "url": "https://github.com/FiredMosquito831"
+  },
   "homepage": "https://ase-moodle-mcp.danubelabs.net/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/FiredMosquito831/ase-moodle-mcp.git"
+    "url": "git+https://github.com/FiredMosquito831/ase-moodle-mcp.git",
+    "directory": "npm"
   },
   "bugs": {
     "url": "https://github.com/FiredMosquito831/ase-moodle-mcp/issues"
   },
+  "type": "commonjs",
   "bin": {
     "ase-moodle": "bin/ase-moodle.js",
-    "ase-moodle-mcp": "bin/ase-moodle-mcp.js"
+    "ase-moodle-mcp": "bin/ase-moodle-mcp.js",
+    "ase-moodle-install": "bin/ase-moodle-install.js",
+    "ase-moodle-uninstall": "bin/ase-moodle-uninstall.js",
+    "ase-moodle-update": "bin/ase-moodle-update.js",
+    "ase-moodle-doctor": "bin/ase-moodle-doctor.js"
   },
   "scripts": {
-    "postinstall": "node scripts/postinstall.js"
+    "postinstall": "node scripts/postinstall.js",
+    "check": "node --check bin/ase-moodle.js && node --check bin/ase-moodle-mcp.js && node --check bin/ase-moodle-install.js && node --check bin/ase-moodle-uninstall.js && node --check bin/ase-moodle-update.js && node --check bin/ase-moodle-doctor.js && node --check lib/run.js && node --check scripts/postinstall.js",
+    "add": "node bin/ase-moodle-install.js",
+    "remove": "node bin/ase-moodle-uninstall.js",
+    "update:mcp": "node bin/ase-moodle-update.js",
+    "doctor": "node bin/ase-moodle-doctor.js",
+    "pack:dry": "npm pack --dry-run"
   },
   "files": [
     "bin/",
